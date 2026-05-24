@@ -1,0 +1,80 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ==============================================================================
+// INVENTORY & PRODUCT CORE MODELS
+// ==============================================================================
+
+model Product {
+  id          String      @id @default(uuid())
+  sku         String      @unique
+  name        String
+  description String?
+  price       Float
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  inventory   Inventory[]
+  holdItems   HoldItem[]
+}
+
+model Warehouse {
+  id          String      @id @default(uuid())
+  name        String      @unique
+  location    String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  inventory   Inventory[]
+  holdItems   HoldItem[]
+}
+
+model Inventory {
+  id          String    @id @default(uuid())
+  productId   String
+  warehouseId String
+  quantity    Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, warehouseId])
+}
+
+// ==============================================================================
+// CONCURRENCY & ORDER MANAGEMENT MODELS
+// ==============================================================================
+
+model Hold {
+  id          String     @id @default(uuid())
+  status      HoldStatus @default(PENDING)
+  expiresAt   DateTime
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  holdItems   HoldItem[]
+}
+
+model HoldItem {
+  id          String @id @default(uuid())
+  holdId      String
+  productId   String
+  warehouseId String
+  quantity    Int
+
+  hold      Hold      @relation(fields: [holdId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+}
+
+enum HoldStatus {
+  PENDING
+  COMPLETED
+  RELEASED
+}
